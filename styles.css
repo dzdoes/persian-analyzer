@@ -751,6 +751,10 @@ select {
 }
 
 /* Why explanation container */
+.persian-why-container:empty {
+  display: none;
+}
+
 .persian-why-container {
   margin-top: 12px;
   padding: 12px 14px;
@@ -870,6 +874,10 @@ select {
 /* ============================================================
    Detailed Breakdown Section
    ============================================================ */
+
+.persian-breakdown-container:empty {
+  display: none;
+}
 
 .persian-breakdown-container {
   margin-top: 16px;

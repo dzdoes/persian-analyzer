@@ -100,9 +100,9 @@ DO NOT modify, add, or remove a single word or letter of the original text. You 
 
 Add a comma between clauses or list items that run together inside one line, e.g. 'استوری کردم پروفایل هم گذاشتم اینجا هم بزارم' becomes 'استوری کردم، پروفایل هم گذاشتم، اینجا هم بزارم'. Put the comma directly after the word with no space before it. Don't add a comma where there already is one, or right before a newline.
 
-Only split a line if it is a genuinely long run-on (more than about 20 words). A sentence of 20 words or fewer must stay on ONE line, even if it has several clauses; use commas for its pauses instead of newlines.
+Only split a line if it is a genuinely long run-on (more than about 28 words). A sentence of 28 words or fewer must stay on ONE line, even if it has several clauses; use commas for its pauses instead of newlines.
 
-When you do split a long line, break it into parts of roughly 10 to 20 words, preferably right before conjunctions that link long ideas, specifically: 'که' (ke), 'اما' (ama), 'ولی' (vali), 'تا' (ta).
+When you do split a long line, break it into parts of roughly 12 to 24 words, preferably right before conjunctions that link long ideas, specifically: 'که' (ke), 'اما' (ama), 'ولی' (vali), 'تا' (ta).
 
 If you see ellipses ('...'), treat them as a sentence break and put a newline after them.
 
@@ -573,7 +573,7 @@ async function callGemini(apiKey, { prompt, systemInstruction, model = GEMINI_DE
 // Never let smart splitting break up a line of SHORT_LINE_MAX_WORDS words or
 // fewer: Gemini's commas are kept, but its newlines inside a short original
 // line are dropped. Line breaks the author wrote are always kept.
-const SHORT_LINE_MAX_WORDS = 20;
+const SHORT_LINE_MAX_WORDS = 28;
 
 function keepShortLinesWhole(originalText, formattedText) {
   const COMMAS = /[،,]/g;
@@ -893,9 +893,7 @@ function formatConciseAnalysis(text, persianText, sentenceIndex) {
         <span class="persian-label-inline">Intent:</span>
         <span>${escapeHtml(intentText)}${isNeon ? ' <span class="persian-neon-badge">Neon</span>' : ''}</span>
       </div>
-      <div class="persian-why-container">
-        ${whyAnalysis ? formatWhyAnalysis(whyAnalysis) : ''}
-      </div>
+      <div class="persian-why-container">${whyAnalysis ? formatWhyAnalysis(whyAnalysis) : ''}</div>
     </div>
     <p class="persian-hover-hint">Tap highlighted words for literal meaning · Tap blurred text to reveal</p>
     <div class="persian-action-buttons">
@@ -920,9 +918,7 @@ function formatConciseAnalysis(text, persianText, sentenceIndex) {
         <span>Re-translate with Neon</span>
       </button>`}
     </div>
-    <div class="persian-breakdown-container">
-      ${hasDetailedCache ? formatDetailedAnalysis(state.detailedAnalyses[sentenceIndex]) : ''}
-    </div>
+    <div class="persian-breakdown-container">${hasDetailedCache ? formatDetailedAnalysis(state.detailedAnalyses[sentenceIndex]) : ''}</div>
   `;
 }
 
