@@ -1699,8 +1699,19 @@ settingsSave.addEventListener('click', async () => {
 // Main event handlers
 // ============================================================
 
+function startNewText() {
+  hideLiteralPopover();
+  if (askModal && getComputedStyle(askModal).display !== 'none') {
+    closeAskModal();
+  }
+  resultsSection.style.display = 'none';
+  inputText.value = '';
+  syncInputButtons();
+  expandInputSection();
+}
+
 if (newTextBtn) {
-  newTextBtn.addEventListener('click', expandInputSection);
+  newTextBtn.addEventListener('click', startNewText);
 }
 
 inputText.addEventListener('input', syncInputButtons);
