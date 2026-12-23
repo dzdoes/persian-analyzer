@@ -21,6 +21,12 @@ function resolveAnalysisModel(stored) {
 
 const PRELOAD_AHEAD_COUNT = 3;
 
+const ASK_SUGGESTION_CHIPS = [
+  'Is this a natural way to say this with friends?',
+  'How would a friend say this more casually?',
+  'Break down the slang or idioms here'
+];
+
 const CONCISE_PROMPT = `You are a Persian (Farsi) linguistic analyst. Analyze the following sentence in this EXACT format with no extra text.
 
 IMPORTANT: In the Literal section, provide a word-by-word mapping where each Persian word/phrase is followed by its literal translation in parentheses. Use this format:
@@ -284,7 +290,6 @@ let state = {
   whyAnalyses: {},
   neonTranslated: {},
   qaHistory: {},
-  qaOpen: {},
   wordPairs: {},
   selectedWords: {},
   cacheKey: null,
@@ -298,6 +303,8 @@ const inFlightPreSplitRequests = new Map();
 let activePopoverEl = null;
 let activePopoverAnchor = null;
 let pasteFeedbackTimer = null;
+let activeAskIndex = null;
+const inFlightAskKeys = new Set();
 
 // ============================================================
 // DOM References
@@ -332,6 +339,15 @@ const toggleGeminiVis = document.getElementById('toggleGeminiVis');
 const geminiModelSelect = document.getElementById('geminiModel');
 const enableAiSplittingInput = document.getElementById('enableAiSplitting');
 const autoHintInput = document.getElementById('autoHint');
+
+// Full-screen Ask Tutor Modal
+const askModal = document.getElementById('askModal');
+const askModalClose = document.getElementById('askModalClose');
+const askModalContext = document.getElementById('askModalContext');
+const askModalMessages = document.getElementById('askModalMessages');
+const askModalForm = document.getElementById('askModalForm');
+const askModalInput = document.getElementById('askModalInput');
+const askModalSend = document.getElementById('askModalSend');
 
 const defaultPasteBtnHtml = pasteBtn ? pasteBtn.innerHTML : '';
 
@@ -391,8 +407,7 @@ function updateTranslationCache(targetState = state) {
       detailed: { ...targetState.detailedAnalyses },
       why: { ...targetState.whyAnalyses },
       neon: { ...targetState.neonTranslated },
-      qaHistory: cloneQaHistory(targetState.qaHistory),
-      qaOpen: { ...targetState.qaOpen }
+      qaHistory: cloneQaHistory(targetState.qaHistory)
     });
   }
 }
@@ -877,7 +892,7 @@ function formatConciseAnalysis(text, persianText, sentenceIndex) {
   const hasDetailedCache = state.detailedAnalyses[sentenceIndex];
   const whyAnalysis = state.whyAnalyses[sentenceIndex];
   const isNeon = Boolean(state.neonTranslated[sentenceIndex]);
-  const isAskOpen = Boolean(state.qaOpen[sentenceIndex]);
+  const qaCount = Math.floor((state.qaHistory[sentenceIndex]?.length || 0) / 2);
 
   return `
     <div class="persian-analysis persian-analysis-concise">
@@ -909,14 +924,13 @@ function formatConciseAnalysis(text, persianText, sentenceIndex) {
         </svg>
         <span>Re-translate with Neon</span>
       </button>`}
-      <button type="button" class="persian-ask-btn ${isAskOpen ? 'is-active' : ''}">
+      <button type="button" class="persian-ask-btn">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
           <path fill="currentColor" d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12zM7 9h10v2H7zm0-3h10v2H7zm0 6h7v2H7z"/>
         </svg>
-        <span>Ask Tutor</span>
+        <span>Ask Tutor</span>${qaCount > 0 ? `<span class="persian-ask-count">${qaCount}</span>` : ''}
       </button>
     </div>
-    <div class="persian-ask-container">${isAskOpen ? renderAskPanelHtml(sentenceIndex) : ''}</div>
     <div class="persian-breakdown-container">${hasDetailedCache ? formatDetailedAnalysis(state.detailedAnalyses[sentenceIndex]) : ''}</div>
   `;
 }
@@ -959,25 +973,35 @@ function formatWhyAnalysis(text) {
   `;
 }
 
-function renderAskMessagesHtml(index) {
-  const history = state.qaHistory[index] || [];
-  return history.map(msg => {
-    if (msg.role === 'user') {
-      return `<div class="persian-ask-msg persian-ask-msg-user">${escapeHtml(msg.text).replace(/\n/g, '<br>')}</div>`;
-    }
-    return `<div class="persian-ask-msg persian-ask-msg-tutor">${formatRichText(msg.text)}</div>`;
-  }).join('');
+function renderAskEmptyStateHtml() {
+  const chipsHtml = ASK_SUGGESTION_CHIPS
+    .map(chip => `<button type="button" class="ask-chip">${escapeHtml(chip)}</button>`)
+    .join('');
+  return `
+    <div class="ask-empty-state">
+      <p class="ask-empty-title">Ask anything about this sentence</p>
+      <div class="ask-chips">${chipsHtml}</div>
+    </div>
+  `;
 }
 
-function renderAskPanelHtml(index) {
-  return `<div class="persian-ask-panel">
-      <div class="persian-ask-header">Ask your Persian tutor</div>
-      <div class="persian-ask-messages">${renderAskMessagesHtml(index)}</div>
-      <form class="persian-ask-form">
-        <textarea class="persian-ask-input" rows="2" placeholder='Ask about this sentence... e.g. "Is this a usual way to say this with friends?"'></textarea>
-        <button type="submit" class="persian-ask-send">Ask</button>
-      </form>
-    </div>`;
+function renderAskMessageHtml(msg) {
+  if (msg.role === 'user') {
+    return `<div class="ask-msg ask-msg-user">${escapeHtml(msg.text).replace(/\n/g, '<br>')}</div>`;
+  }
+  return `<div class="ask-msg ask-msg-tutor">${formatRichText(msg.text)}</div>`;
+}
+
+function renderAskMessagesHtml(index) {
+  const history = state.qaHistory[index] || [];
+  if (history.length === 0) {
+    return renderAskEmptyStateHtml();
+  }
+  return history.map(renderAskMessageHtml).join('');
+}
+
+function getAskRequestKey(targetState, index) {
+  return `${targetState.cacheKey || 'no-cache-key'}|${index}`;
 }
 
 // ============================================================
@@ -1324,163 +1348,224 @@ function attachNeonButtonListener(index) {
 
 function attachAskButtonListener(index) {
   const askBtn = document.querySelector('.persian-ask-btn');
-  const askContainer = document.querySelector('.persian-ask-container');
-  if (!askBtn || !askContainer) return;
-
-  if (state.qaOpen[index]) {
-    wireAskPanel(index);
-  }
-
-  askBtn.addEventListener('click', () => {
-    const willOpen = !state.qaOpen[index];
-    state.qaOpen[index] = willOpen;
-    askBtn.classList.toggle('is-active', willOpen);
-    updateTranslationCache(state);
-
-    if (willOpen) {
-      askContainer.innerHTML = renderAskPanelHtml(index);
-      wireAskPanel(index);
-      const input = askContainer.querySelector('.persian-ask-input');
-      const messages = askContainer.querySelector('.persian-ask-messages');
-      if (messages) messages.scrollTop = messages.scrollHeight;
-      if (input) input.focus();
-      askContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } else {
-      askContainer.innerHTML = '';
-    }
-  });
+  if (!askBtn) return;
+  askBtn.addEventListener('click', () => openAskModal(index));
 }
 
-function wireAskPanel(index) {
-  const askContainer = document.querySelector('.persian-ask-container');
-  if (!askContainer) return;
-  const form = askContainer.querySelector('.persian-ask-form');
-  const input = askContainer.querySelector('.persian-ask-input');
-  const sendBtn = askContainer.querySelector('.persian-ask-send');
-  const messagesEl = askContainer.querySelector('.persian-ask-messages');
-  if (!form || !input || !sendBtn || !messagesEl) return;
+function isAskModalOpen() {
+  return Boolean(askModal && window.getComputedStyle(askModal).display !== 'none');
+}
 
-  const submitQuestion = async () => {
-    if (sendBtn.disabled) return;
-    const question = input.value.trim();
-    if (!question) return;
+function syncAskModalViewport() {
+  if (!askModal || !isAskModalOpen() || !window.visualViewport) return;
+  askModal.style.height = `${window.visualViewport.height}px`;
+}
 
-    const { geminiApiKey: apiKey, geminiModel } = getSettings();
-    if (!hasValidApiKey(apiKey)) {
-      const existingError = messagesEl.querySelector('.persian-error-message');
-      if (existingError) existingError.remove();
+function autoResizeAskInput() {
+  if (!askModalInput) return;
+  askModalInput.style.height = 'auto';
+  askModalInput.style.height = `${Math.min(askModalInput.scrollHeight, 120)}px`;
+}
+
+function scrollAskMessagesToBottom(smooth = false) {
+  if (!askModalMessages) return;
+  if (smooth) {
+    askModalMessages.scrollTo({ top: askModalMessages.scrollHeight, behavior: 'smooth' });
+  } else {
+    askModalMessages.scrollTop = askModalMessages.scrollHeight;
+  }
+}
+
+function updateAskButtonBadge(index) {
+  if (index !== state.currentIndex) return;
+  const askBtn = document.querySelector('.persian-ask-btn');
+  if (!askBtn) return;
+  const qaCount = Math.floor((state.qaHistory[index]?.length || 0) / 2);
+  let badge = askBtn.querySelector('.persian-ask-count');
+  if (qaCount > 0) {
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'persian-ask-count';
+      askBtn.appendChild(badge);
+    }
+    badge.textContent = String(qaCount);
+  } else if (badge) {
+    badge.remove();
+  }
+}
+
+function createAskLoadingBubble() {
+  const loadingEl = document.createElement('div');
+  loadingEl.className = 'persian-loading persian-loading-small';
+  loadingEl.innerHTML = `
+    <div class="persian-spinner"></div>
+    <span>Tutor is thinking...</span>
+  `;
+  return loadingEl;
+}
+
+function openAskModal(index) {
+  if (!askModal || !askModalContext || !askModalMessages || !askModalInput || !askModalSend) return;
+
+  activeAskIndex = index;
+  hideLiteralPopover();
+
+  askModalContext.textContent = state.sentences[index] || '';
+  askModalContext.classList.remove('is-expanded');
+
+  const isPending = inFlightAskKeys.has(getAskRequestKey(state, index));
+  askModalMessages.innerHTML = renderAskMessagesHtml(index);
+  if (isPending) {
+    askModalMessages.appendChild(createAskLoadingBubble());
+  }
+
+  askModalInput.disabled = isPending;
+  askModalSend.disabled = isPending;
+  autoResizeAskInput();
+
+  askModal.style.display = 'flex';
+  document.body.classList.add('ask-modal-open');
+  syncAskModalViewport();
+  scrollAskMessagesToBottom(false);
+
+  const hasHistory = (state.qaHistory[index]?.length || 0) > 0;
+  if (!isPending && (supportsFineHover() || hasHistory)) {
+    askModalInput.focus();
+  }
+}
+
+function closeAskModal() {
+  if (!askModal) return;
+  const closedIndex = activeAskIndex;
+  askModal.style.display = 'none';
+  document.body.classList.remove('ask-modal-open');
+  askModal.style.height = '';
+  activeAskIndex = null;
+
+  if (closedIndex !== null) {
+    updateAskButtonBadge(closedIndex);
+  }
+}
+
+async function submitAskQuestion(rawQuestion) {
+  const index = activeAskIndex;
+  if (index === null || !askModalMessages || !askModalInput || !askModalSend) return;
+  if (askModalSend.disabled) return;
+
+  const question = (rawQuestion || '').trim();
+  if (!question) return;
+
+  const { geminiApiKey: apiKey } = getSettings();
+  if (!hasValidApiKey(apiKey)) {
+    const existingError = askModalMessages.querySelector('.persian-error-message');
+    if (existingError) existingError.remove();
+    const errEl = document.createElement('p');
+    errEl.className = 'persian-error-message';
+    errEl.textContent = 'Please set your Gemini API key in settings.';
+    askModalMessages.appendChild(errEl);
+    scrollAskMessagesToBottom(true);
+    openSettings();
+    return;
+  }
+
+  const requestState = state;
+  const askKey = getAskRequestKey(requestState, index);
+  if (inFlightAskKeys.has(askKey)) return;
+  inFlightAskKeys.add(askKey);
+
+  if (!Array.isArray(requestState.qaHistory[index])) {
+    requestState.qaHistory[index] = [];
+  }
+  requestState.qaHistory[index].push({ role: 'user', text: question });
+
+  const emptyState = askModalMessages.querySelector('.ask-empty-state');
+  if (emptyState) emptyState.remove();
+  const prevError = askModalMessages.querySelector('.persian-error-message');
+  if (prevError) prevError.remove();
+
+  askModalMessages.insertAdjacentHTML('beforeend', renderAskMessageHtml({ role: 'user', text: question }));
+  const loadingEl = createAskLoadingBubble();
+  askModalMessages.appendChild(loadingEl);
+  scrollAskMessagesToBottom(true);
+
+  askModalInput.value = '';
+  autoResizeAskInput();
+  askModalInput.disabled = true;
+  askModalSend.disabled = true;
+
+  const sentence = requestState.sentences[index] || '';
+  const isSubClause = requestState.fullText && sentence !== requestState.fullText && requestState.fullText.length > sentence.length;
+  const contextLines = [`Sentence being studied: ${sentence}`];
+  if (isSubClause) {
+    contextLines.push(`Full text context: ${requestState.fullText}`);
+  }
+  if (requestState.analyses[index]) {
+    contextLines.push(`Previous analysis:\n${requestState.analyses[index]}`);
+  }
+  const contextPrefix = `${contextLines.join('\n')}\n\nLearner's question: `;
+
+  const contents = requestState.qaHistory[index].map((msg, i) => ({
+    role: msg.role === 'model' ? 'model' : 'user',
+    parts: [{ text: i === 0 && msg.role === 'user' ? contextPrefix + msg.text : msg.text }]
+  }));
+
+  try {
+    const answer = await callGemini(apiKey, {
+      model: GEMINI_DEFAULT_MODEL,
+      systemInstruction: TUTOR_PROMPT,
+      contents,
+      thinkingLevel: 'low',
+      maxOutputTokens: 4096
+    });
+
+    requestState.qaHistory[index].push({ role: 'model', text: answer });
+    updateTranslationCache(requestState);
+
+    if (requestState !== state) return;
+    updateAskButtonBadge(index);
+
+    if (activeAskIndex === index) {
+      const liveLoading = askModalMessages.querySelector('.persian-loading');
+      if (liveLoading) liveLoading.remove();
+      askModalMessages.insertAdjacentHTML('beforeend', renderAskMessageHtml({ role: 'model', text: answer }));
+      scrollAskMessagesToBottom(true);
+      askModalInput.value = '';
+      autoResizeAskInput();
+      askModalInput.disabled = false;
+      askModalSend.disabled = false;
+      if (supportsFineHover()) {
+        askModalInput.focus();
+      }
+    }
+  } catch (error) {
+    console.error('Persian Tutor Error:', error);
+    requestState.qaHistory[index].pop();
+    updateTranslationCache(requestState);
+
+    if (requestState !== state) return;
+
+    if (activeAskIndex === index) {
+      const liveLoading = askModalMessages.querySelector('.persian-loading');
+      if (liveLoading) liveLoading.remove();
+      if ((requestState.qaHistory[index] || []).length === 0 && !askModalMessages.querySelector('.ask-empty-state')) {
+        askModalMessages.innerHTML = renderAskEmptyStateHtml();
+      }
       const errEl = document.createElement('p');
       errEl.className = 'persian-error-message';
-      errEl.textContent = 'Please set your Gemini API key in settings.';
-      messagesEl.appendChild(errEl);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
-      openSettings();
-      return;
-    }
-
-    const requestState = state;
-    if (!Array.isArray(requestState.qaHistory[index])) {
-      requestState.qaHistory[index] = [];
-    }
-    requestState.qaHistory[index].push({ role: 'user', text: question });
-
-    messagesEl.innerHTML = renderAskMessagesHtml(index) + `
-      <div class="persian-loading persian-loading-small">
-        <div class="persian-spinner"></div>
-        <span>Tutor is thinking...</span>
-      </div>
-    `;
-    messagesEl.scrollTop = messagesEl.scrollHeight;
-
-    input.value = '';
-    input.disabled = true;
-    sendBtn.disabled = true;
-
-    const sentence = requestState.sentences[index] || '';
-    const isSubClause = requestState.fullText && sentence !== requestState.fullText && requestState.fullText.length > sentence.length;
-    const contextLines = [`Sentence being studied: ${sentence}`];
-    if (isSubClause) {
-      contextLines.push(`Full text context: ${requestState.fullText}`);
-    }
-    if (requestState.analyses[index]) {
-      contextLines.push(`Previous analysis:\n${requestState.analyses[index]}`);
-    }
-    const contextPrefix = `${contextLines.join('\n')}\n\nLearner's question: `;
-
-    const contents = requestState.qaHistory[index].map((msg, i) => ({
-      role: msg.role === 'model' ? 'model' : 'user',
-      parts: [{ text: i === 0 && msg.role === 'user' ? contextPrefix + msg.text : msg.text }]
-    }));
-
-    try {
-      const answer = await callGemini(apiKey, {
-        model: resolveAnalysisModel(geminiModel),
-        systemInstruction: TUTOR_PROMPT,
-        contents,
-        thinkingLevel: 'low',
-        maxOutputTokens: 4096
-      });
-
-      requestState.qaHistory[index].push({ role: 'model', text: answer });
-      updateTranslationCache(requestState);
-
-      if (requestState !== state || index !== state.currentIndex) return;
-
-      const liveMessagesEl = document.querySelector('.persian-ask-messages');
-      const liveInput = document.querySelector('.persian-ask-input');
-      const liveSendBtn = document.querySelector('.persian-ask-send');
-      if (liveMessagesEl) {
-        liveMessagesEl.innerHTML = renderAskMessagesHtml(index);
-        liveMessagesEl.scrollTop = liveMessagesEl.scrollHeight;
-      }
-      if (liveInput) {
-        liveInput.value = '';
-        liveInput.disabled = false;
-        liveInput.focus();
-      }
-      if (liveSendBtn) {
-        liveSendBtn.disabled = false;
-      }
-    } catch (error) {
-      console.error('Persian Tutor Error:', error);
-      requestState.qaHistory[index].pop();
-      updateTranslationCache(requestState);
-
-      if (requestState !== state || index !== state.currentIndex) return;
-
-      const liveMessagesEl = document.querySelector('.persian-ask-messages');
-      const liveInput = document.querySelector('.persian-ask-input');
-      const liveSendBtn = document.querySelector('.persian-ask-send');
-      if (liveMessagesEl) {
-        liveMessagesEl.innerHTML = renderAskMessagesHtml(index);
-        const errEl = document.createElement('p');
-        errEl.className = 'persian-error-message';
-        errEl.textContent = error.message || 'Unable to reach tutor.';
-        liveMessagesEl.appendChild(errEl);
-        liveMessagesEl.scrollTop = liveMessagesEl.scrollHeight;
-      }
-      if (liveInput) {
-        liveInput.value = question;
-        liveInput.disabled = false;
-        liveInput.focus();
-      }
-      if (liveSendBtn) {
-        liveSendBtn.disabled = false;
+      errEl.textContent = error.message || 'Unable to reach tutor.';
+      askModalMessages.appendChild(errEl);
+      scrollAskMessagesToBottom(true);
+      askModalInput.value = question;
+      autoResizeAskInput();
+      askModalInput.disabled = false;
+      askModalSend.disabled = false;
+      if (supportsFineHover()) {
+        askModalInput.focus();
       }
     }
-  };
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    submitQuestion();
-  });
-
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && supportsFineHover()) {
-      e.preventDefault();
-      submitQuestion();
-    }
-  });
+  } finally {
+    inFlightAskKeys.delete(askKey);
+  }
 }
 
 function preloadUpcomingSentences(currentIndex) {
@@ -1669,7 +1754,6 @@ generateBtn.addEventListener('click', async () => {
     whyAnalyses: {},
     neonTranslated: {},
     qaHistory: {},
-    qaOpen: {},
     wordPairs: {},
     selectedWords: {},
     cacheKey: null,
@@ -1694,7 +1778,7 @@ generateBtn.addEventListener('click', async () => {
 
     const cacheKeySource = enableAiSplitting ? splitSourceText : text;
     const cacheKey = getCacheKey(`${enableAiSplitting ? 'ai' : 'raw'}:${cacheKeySource}`);
-    const cached = translationCache.get(cacheKey) || { concise: {}, detailed: {}, why: {}, neon: {}, qaHistory: {}, qaOpen: {} };
+    const cached = translationCache.get(cacheKey) || { concise: {}, detailed: {}, why: {}, neon: {}, qaHistory: {} };
 
     state = {
       sentences,
@@ -1704,7 +1788,6 @@ generateBtn.addEventListener('click', async () => {
       whyAnalyses: { ...(cached.why || {}) },
       neonTranslated: { ...(cached.neon || {}) },
       qaHistory: cloneQaHistory(cached.qaHistory),
-      qaOpen: { ...(cached.qaOpen || {}) },
       wordPairs: {},
       selectedWords: {},
       cacheKey,
@@ -1793,9 +1876,57 @@ window.addEventListener('resize', () => {
   if (activePopoverEl) hideLiteralPopover();
 }, { passive: true });
 
+// ============================================================
+// Full-screen Ask Tutor modal events (wired once on startup)
+// ============================================================
+
+if (askModalClose) {
+  askModalClose.addEventListener('click', closeAskModal);
+}
+
+if (askModalContext) {
+  askModalContext.addEventListener('click', () => {
+    askModalContext.classList.toggle('is-expanded');
+  });
+}
+
+if (askModalInput) {
+  askModalInput.addEventListener('input', autoResizeAskInput);
+  askModalInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && supportsFineHover()) {
+      e.preventDefault();
+      submitAskQuestion(askModalInput.value.trim());
+    }
+  });
+}
+
+if (askModalMessages) {
+  askModalMessages.addEventListener('click', (e) => {
+    const chip = e.target.closest('.ask-chip');
+    if (!chip) return;
+    submitAskQuestion(chip.textContent.trim());
+  });
+}
+
+if (askModalForm) {
+  askModalForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitAskQuestion(askModalInput ? askModalInput.value.trim() : '');
+  });
+}
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncAskModalViewport);
+}
+
 document.addEventListener('keydown', (e) => {
   if (isSettingsOpen()) {
     if (e.key === 'Escape') closeSettings();
+    return;
+  }
+
+  if (isAskModalOpen()) {
+    if (e.key === 'Escape') closeAskModal();
     return;
   }
 
