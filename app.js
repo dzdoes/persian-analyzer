@@ -92,6 +92,14 @@ Unhelpful: She's joking about herself, not complaining.
 
 Output only the hint, nothing else.`;
 
+const TUTOR_PROMPT = `You are a friendly, sharp Iranian Persian (Farsi) language tutor helping an intermediate learner who wants to speak natural, everyday Persian with friends.
+
+Answer the learner's question about the Persian sentence directly and conversationally:
+- Focus on how native Iranian speakers actually talk with friends (spoken Tehran/colloquial Persian), contrasting it with formal/written Persian when relevant.
+- If they ask whether a phrasing is natural or usual, give a straight answer (e.g. very natural, slightly formal, slangy, rare) and offer 1-2 common everyday alternatives friends would actually say.
+- Keep replies concise and easy to read on a phone screen (a few short sentences or crisp bullet points, no textbook lectures).
+- Write Persian words/phrases in Persian script wrapped in **bold**, followed by accurate spoken Tehran romanization in parentheses using the 6-vowel system (a = /æ/ as in "cat", ā = /ɒː/, e = /e/ as in "bed", i, o, u) and "gh" for ق/غ (never "q").`;
+
 const AI_SMART_SPLIT_SYSTEM_PROMPT = `You are formatting Persian text for an intermediate Persian learner who studies it one part at a time. Your ONLY job is to (1) insert Persian commas (،) where a native writer would naturally pause but left them out, and (2) insert a newline (\\n) ONLY where splitting genuinely helps the learner follow a long run-on passage.
 
 CRITICAL RULES:
@@ -275,6 +283,8 @@ let state = {
   detailedAnalyses: {},
   whyAnalyses: {},
   neonTranslated: {},
+  qaHistory: {},
+  qaOpen: {},
   wordPairs: {},
   selectedWords: {},
   cacheKey: null,
@@ -293,6 +303,8 @@ let pasteFeedbackTimer = null;
 // DOM References
 // ============================================================
 
+const inputSection = document.getElementById('inputSection');
+const newTextBtn = document.getElementById('newTextBtn');
 const inputText = document.getElementById('inputText');
 const pasteBtn = document.getElementById('pasteBtn');
 const clearBtn = document.getElementById('clearBtn');
@@ -362,13 +374,25 @@ function getCacheKey(text) {
   return hash.toString();
 }
 
+function cloneQaHistory(history = {}) {
+  const copy = {};
+  for (const [key, messages] of Object.entries(history)) {
+    if (Array.isArray(messages)) {
+      copy[key] = messages.map(msg => ({ ...msg }));
+    }
+  }
+  return copy;
+}
+
 function updateTranslationCache(targetState = state) {
   if (targetState.cacheKey) {
     translationCache.set(targetState.cacheKey, {
       concise: { ...targetState.analyses },
       detailed: { ...targetState.detailedAnalyses },
       why: { ...targetState.whyAnalyses },
-      neon: { ...targetState.neonTranslated }
+      neon: { ...targetState.neonTranslated },
+      qaHistory: cloneQaHistory(targetState.qaHistory),
+      qaOpen: { ...targetState.qaOpen }
     });
   }
 }
@@ -418,6 +442,19 @@ function updateSelectedWordHighlight() {
 
 function supportsFineHover() {
   return Boolean(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+}
+
+function collapseInputSection() {
+  if (inputSection) inputSection.style.display = 'none';
+  if (newTextBtn) newTextBtn.style.display = 'inline-flex';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function expandInputSection() {
+  if (inputSection) inputSection.style.display = '';
+  if (newTextBtn) newTextBtn.style.display = 'none';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (inputText) inputText.focus();
 }
 
 function syncInputButtons() {
@@ -520,7 +557,7 @@ function showLiteralPopover(span) {
 
 // Single entry point for Gemini calls. Gemini 3.x models count thinking tokens
 // against maxOutputTokens and Google advises against overriding temperature.
-async function callGemini(apiKey, { prompt, systemInstruction, model = GEMINI_DEFAULT_MODEL, thinkingLevel = 'low', maxOutputTokens = 8192, responseMimeType, responseSchema }) {
+async function callGemini(apiKey, { prompt, contents, systemInstruction, model = GEMINI_DEFAULT_MODEL, thinkingLevel = 'low', maxOutputTokens = 8192, responseMimeType, responseSchema }) {
   const generationConfig = {
     maxOutputTokens,
     thinkingConfig: { thinkingLevel }
@@ -529,7 +566,7 @@ async function callGemini(apiKey, { prompt, systemInstruction, model = GEMINI_DE
   if (responseSchema) generationConfig.responseSchema = responseSchema;
 
   const body = {
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    contents: contents || [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig
   };
   if (systemInstruction) {
@@ -840,6 +877,7 @@ function formatConciseAnalysis(text, persianText, sentenceIndex) {
   const hasDetailedCache = state.detailedAnalyses[sentenceIndex];
   const whyAnalysis = state.whyAnalyses[sentenceIndex];
   const isNeon = Boolean(state.neonTranslated[sentenceIndex]);
+  const isAskOpen = Boolean(state.qaOpen[sentenceIndex]);
 
   return `
     <div class="persian-analysis persian-analysis-concise">
@@ -871,7 +909,14 @@ function formatConciseAnalysis(text, persianText, sentenceIndex) {
         </svg>
         <span>Re-translate with Neon</span>
       </button>`}
+      <button type="button" class="persian-ask-btn ${isAskOpen ? 'is-active' : ''}">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path fill="currentColor" d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12zM7 9h10v2H7zm0-3h10v2H7zm0 6h7v2H7z"/>
+        </svg>
+        <span>Ask Tutor</span>
+      </button>
     </div>
+    <div class="persian-ask-container">${isAskOpen ? renderAskPanelHtml(sentenceIndex) : ''}</div>
     <div class="persian-breakdown-container">${hasDetailedCache ? formatDetailedAnalysis(state.detailedAnalyses[sentenceIndex]) : ''}</div>
   `;
 }
@@ -912,6 +957,27 @@ function formatWhyAnalysis(text) {
       <span>${formatRichText(whyText)}</span>
     </div>
   `;
+}
+
+function renderAskMessagesHtml(index) {
+  const history = state.qaHistory[index] || [];
+  return history.map(msg => {
+    if (msg.role === 'user') {
+      return `<div class="persian-ask-msg persian-ask-msg-user">${escapeHtml(msg.text).replace(/\n/g, '<br>')}</div>`;
+    }
+    return `<div class="persian-ask-msg persian-ask-msg-tutor">${formatRichText(msg.text)}</div>`;
+  }).join('');
+}
+
+function renderAskPanelHtml(index) {
+  return `<div class="persian-ask-panel">
+      <div class="persian-ask-header">Ask your Persian tutor</div>
+      <div class="persian-ask-messages">${renderAskMessagesHtml(index)}</div>
+      <form class="persian-ask-form">
+        <textarea class="persian-ask-input" rows="2" placeholder='Ask about this sentence... e.g. "Is this a usual way to say this with friends?"'></textarea>
+        <button type="submit" class="persian-ask-send">Ask</button>
+      </form>
+    </div>`;
 }
 
 // ============================================================
@@ -1138,6 +1204,7 @@ function renderAnalysis(index) {
   attachExpandButtonListener(index);
   attachWhyButtonListener(index);
   attachNeonButtonListener(index);
+  attachAskButtonListener(index);
 
   if (state.detailedAnalyses[index]) {
     const breakdownContainer = document.querySelector('.persian-breakdown-container');
@@ -1253,6 +1320,167 @@ function attachNeonButtonListener(index) {
       });
     });
   }
+}
+
+function attachAskButtonListener(index) {
+  const askBtn = document.querySelector('.persian-ask-btn');
+  const askContainer = document.querySelector('.persian-ask-container');
+  if (!askBtn || !askContainer) return;
+
+  if (state.qaOpen[index]) {
+    wireAskPanel(index);
+  }
+
+  askBtn.addEventListener('click', () => {
+    const willOpen = !state.qaOpen[index];
+    state.qaOpen[index] = willOpen;
+    askBtn.classList.toggle('is-active', willOpen);
+    updateTranslationCache(state);
+
+    if (willOpen) {
+      askContainer.innerHTML = renderAskPanelHtml(index);
+      wireAskPanel(index);
+      const input = askContainer.querySelector('.persian-ask-input');
+      const messages = askContainer.querySelector('.persian-ask-messages');
+      if (messages) messages.scrollTop = messages.scrollHeight;
+      if (input) input.focus();
+      askContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else {
+      askContainer.innerHTML = '';
+    }
+  });
+}
+
+function wireAskPanel(index) {
+  const askContainer = document.querySelector('.persian-ask-container');
+  if (!askContainer) return;
+  const form = askContainer.querySelector('.persian-ask-form');
+  const input = askContainer.querySelector('.persian-ask-input');
+  const sendBtn = askContainer.querySelector('.persian-ask-send');
+  const messagesEl = askContainer.querySelector('.persian-ask-messages');
+  if (!form || !input || !sendBtn || !messagesEl) return;
+
+  const submitQuestion = async () => {
+    if (sendBtn.disabled) return;
+    const question = input.value.trim();
+    if (!question) return;
+
+    const { geminiApiKey: apiKey, geminiModel } = getSettings();
+    if (!hasValidApiKey(apiKey)) {
+      const existingError = messagesEl.querySelector('.persian-error-message');
+      if (existingError) existingError.remove();
+      const errEl = document.createElement('p');
+      errEl.className = 'persian-error-message';
+      errEl.textContent = 'Please set your Gemini API key in settings.';
+      messagesEl.appendChild(errEl);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      openSettings();
+      return;
+    }
+
+    const requestState = state;
+    if (!Array.isArray(requestState.qaHistory[index])) {
+      requestState.qaHistory[index] = [];
+    }
+    requestState.qaHistory[index].push({ role: 'user', text: question });
+
+    messagesEl.innerHTML = renderAskMessagesHtml(index) + `
+      <div class="persian-loading persian-loading-small">
+        <div class="persian-spinner"></div>
+        <span>Tutor is thinking...</span>
+      </div>
+    `;
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+
+    input.value = '';
+    input.disabled = true;
+    sendBtn.disabled = true;
+
+    const sentence = requestState.sentences[index] || '';
+    const isSubClause = requestState.fullText && sentence !== requestState.fullText && requestState.fullText.length > sentence.length;
+    const contextLines = [`Sentence being studied: ${sentence}`];
+    if (isSubClause) {
+      contextLines.push(`Full text context: ${requestState.fullText}`);
+    }
+    if (requestState.analyses[index]) {
+      contextLines.push(`Previous analysis:\n${requestState.analyses[index]}`);
+    }
+    const contextPrefix = `${contextLines.join('\n')}\n\nLearner's question: `;
+
+    const contents = requestState.qaHistory[index].map((msg, i) => ({
+      role: msg.role === 'model' ? 'model' : 'user',
+      parts: [{ text: i === 0 && msg.role === 'user' ? contextPrefix + msg.text : msg.text }]
+    }));
+
+    try {
+      const answer = await callGemini(apiKey, {
+        model: resolveAnalysisModel(geminiModel),
+        systemInstruction: TUTOR_PROMPT,
+        contents,
+        thinkingLevel: 'low',
+        maxOutputTokens: 4096
+      });
+
+      requestState.qaHistory[index].push({ role: 'model', text: answer });
+      updateTranslationCache(requestState);
+
+      if (requestState !== state || index !== state.currentIndex) return;
+
+      const liveMessagesEl = document.querySelector('.persian-ask-messages');
+      const liveInput = document.querySelector('.persian-ask-input');
+      const liveSendBtn = document.querySelector('.persian-ask-send');
+      if (liveMessagesEl) {
+        liveMessagesEl.innerHTML = renderAskMessagesHtml(index);
+        liveMessagesEl.scrollTop = liveMessagesEl.scrollHeight;
+      }
+      if (liveInput) {
+        liveInput.value = '';
+        liveInput.disabled = false;
+        liveInput.focus();
+      }
+      if (liveSendBtn) {
+        liveSendBtn.disabled = false;
+      }
+    } catch (error) {
+      console.error('Persian Tutor Error:', error);
+      requestState.qaHistory[index].pop();
+      updateTranslationCache(requestState);
+
+      if (requestState !== state || index !== state.currentIndex) return;
+
+      const liveMessagesEl = document.querySelector('.persian-ask-messages');
+      const liveInput = document.querySelector('.persian-ask-input');
+      const liveSendBtn = document.querySelector('.persian-ask-send');
+      if (liveMessagesEl) {
+        liveMessagesEl.innerHTML = renderAskMessagesHtml(index);
+        const errEl = document.createElement('p');
+        errEl.className = 'persian-error-message';
+        errEl.textContent = error.message || 'Unable to reach tutor.';
+        liveMessagesEl.appendChild(errEl);
+        liveMessagesEl.scrollTop = liveMessagesEl.scrollHeight;
+      }
+      if (liveInput) {
+        liveInput.value = question;
+        liveInput.disabled = false;
+        liveInput.focus();
+      }
+      if (liveSendBtn) {
+        liveSendBtn.disabled = false;
+      }
+    }
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitQuestion();
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && supportsFineHover()) {
+      e.preventDefault();
+      submitQuestion();
+    }
+  });
 }
 
 function preloadUpcomingSentences(currentIndex) {
@@ -1386,6 +1614,10 @@ settingsSave.addEventListener('click', async () => {
 // Main event handlers
 // ============================================================
 
+if (newTextBtn) {
+  newTextBtn.addEventListener('click', expandInputSection);
+}
+
 inputText.addEventListener('input', syncInputButtons);
 
 if (pasteBtn) {
@@ -1428,6 +1660,7 @@ generateBtn.addEventListener('click', async () => {
   sentenceNav.style.display = 'none';
   originalTextEl.textContent = text;
   resetHintButton(text);
+  collapseInputSection();
   state = {
     sentences: [],
     currentIndex: 0,
@@ -1435,6 +1668,8 @@ generateBtn.addEventListener('click', async () => {
     detailedAnalyses: {},
     whyAnalyses: {},
     neonTranslated: {},
+    qaHistory: {},
+    qaOpen: {},
     wordPairs: {},
     selectedWords: {},
     cacheKey: null,
@@ -1453,12 +1688,13 @@ generateBtn.addEventListener('click', async () => {
     const sentences = splitIntoSentences(splitSourceText);
     if (sentences.length === 0) {
       analysisBody.innerHTML = `<div class="analyzer-no-persian">No Persian text found in the input.</div>`;
+      expandInputSection();
       return;
     }
 
     const cacheKeySource = enableAiSplitting ? splitSourceText : text;
     const cacheKey = getCacheKey(`${enableAiSplitting ? 'ai' : 'raw'}:${cacheKeySource}`);
-    const cached = translationCache.get(cacheKey) || { concise: {}, detailed: {}, why: {}, neon: {} };
+    const cached = translationCache.get(cacheKey) || { concise: {}, detailed: {}, why: {}, neon: {}, qaHistory: {}, qaOpen: {} };
 
     state = {
       sentences,
@@ -1467,6 +1703,8 @@ generateBtn.addEventListener('click', async () => {
       detailedAnalyses: { ...cached.detailed },
       whyAnalyses: { ...(cached.why || {}) },
       neonTranslated: { ...(cached.neon || {}) },
+      qaHistory: cloneQaHistory(cached.qaHistory),
+      qaOpen: { ...(cached.qaOpen || {}) },
       wordPairs: {},
       selectedWords: {},
       cacheKey,
@@ -1481,13 +1719,13 @@ generateBtn.addEventListener('click', async () => {
     }
 
     showSentence(0);
-    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (error) {
     analysisBody.innerHTML = `
       <div class="persian-error">
         <p>${escapeHtml(error.message || 'Unable to process text.')}</p>
       </div>
     `;
+    expandInputSection();
   } finally {
     syncInputButtons();
   }
