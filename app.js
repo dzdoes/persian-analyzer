@@ -92,23 +92,23 @@ Unhelpful: She's joking about herself, not complaining.
 
 Output only the hint, nothing else.`;
 
-const AI_SMART_SPLIT_SYSTEM_PROMPT = `You are a Persian text formatter. Your ONLY job is to take the provided Persian text and (1) insert a newline character (\\n) wherever a natural pause, clause boundary, or sentence break occurs, and (2) insert Persian commas (،) where a native writer would naturally put one but the author left it out.
+const AI_SMART_SPLIT_SYSTEM_PROMPT = `You are formatting Persian text for an intermediate Persian learner who studies it one part at a time. Your ONLY job is to (1) insert Persian commas (،) where a native writer would naturally pause but left them out, and (2) insert a newline (\\n) ONLY where splitting genuinely helps the learner follow a long run-on passage.
 
 CRITICAL RULES:
 
-DO NOT modify, add, or remove a single word or letter of the original text. You are only adding newlines and Persian commas (،). Never remove punctuation the author wrote, and never add any punctuation other than ،.
+1. DO NOT modify, add, or remove a single word or letter of the original text. You may ONLY add newlines (\\n) and Persian commas (،). Never remove punctuation or line breaks the author already wrote, and never add any punctuation other than ،.
 
-Add a comma between clauses or list items that run together inside one line, e.g. 'استوری کردم پروفایل هم گذاشتم اینجا هم بزارم' becomes 'استوری کردم، پروفایل هم گذاشتم، اینجا هم بزارم'. Put the comma directly after the word with no space before it. Don't add a comma where there already is one, or right before a newline.
+2. Add Persian commas (،) at natural clause pauses and between list items inside a line (e.g. 'استوری کردم پروفایل هم گذاشتم اینجا هم بزارم' → 'استوری کردم، پروفایل هم گذاشتم، اینجا هم بزارم'). Put each comma directly after the word with no space before it, never where a comma already exists, and never right before a newline.
 
-Only split a line if it is a genuinely long run-on (more than about 28 words). A sentence of 28 words or fewer must stay on ONE line, even if it has several clauses; use commas for its pauses instead of newlines.
+3. KEEP SINGLE THOUGHTS TOGETHER: Do NOT split a sentence or single cohesive thought into multiple lines just because it has multiple clauses. NEVER separate a subject from its main verb (e.g. in 'الان یادم افتاد اکسم چون بهش گفته بودن من لیپو کردم چندین بار کل شکمو کمرمو برانداز کرد دنبال جای بخیه', 'اکسم' is the subject of 'برانداز کرد', so keep the whole sentence on ONE line with commas for pauses). Use commas, not newlines, for pauses inside one thought.
 
-When you do split a long line, break it into parts of roughly 12 to 24 words, preferably right before conjunctions that link long ideas, specifically: 'که' (ke), 'اما' (ama), 'ولی' (vali), 'تا' (ta).
+4. ONLY SPLIT GENUINE RUN-ONS: Insert a newline ONLY when a single unpunctuated block is so long or packed with multiple distinct thoughts/sentences that a learner would lose track reading it all at once — and ONLY at a clean boundary between complete thoughts or independent clauses (for example after a finished clause or before a major shift like 'اما', 'ولی', 'بعدش', or a new independent thought).
 
-If you see ellipses ('...'), treat them as a sentence break and put a newline after them.
+5. If you see ellipses ('...'), treat them as a natural break and put a newline after them if another thought follows.
 
-Do NOT break apart compound verbs or compound nouns (e.g., 'ساخته شده است' must stay together).
+6. Do NOT break apart compound verbs or compound nouns (e.g. 'ساخته شده است' must stay together).
 
-Output ONLY the formatted Persian text with the newlines and commas inserted. Do not include any explanations or English text.`;
+Output ONLY the formatted Persian text with the commas and newlines inserted. Do not include any explanations or English text.`;
 
 // ============================================================
 // Storage helpers (localStorage with safe fallbacks)
@@ -570,52 +570,6 @@ async function callGemini(apiKey, { prompt, systemInstruction, model = GEMINI_DE
 // Sentence splitting
 // ============================================================
 
-// Never let smart splitting break up a line of SHORT_LINE_MAX_WORDS words or
-// fewer: Gemini's commas are kept, but its newlines inside a short original
-// line are dropped. Line breaks the author wrote are always kept.
-const SHORT_LINE_MAX_WORDS = 28;
-
-function keepShortLinesWhole(originalText, formattedText) {
-  const COMMAS = /[،,]/g;
-  const countWords = (s) => s.replace(COMMAS, ' ').split(/\s+/).filter(Boolean).length;
-
-  const lineEnds = new Map(); // word index where an original line ends -> that line's word count
-  let total = 0;
-  for (const line of originalText.split(/\n+/)) {
-    const n = countWords(line);
-    if (n === 0) continue;
-    total += n;
-    lineEnds.set(total, n);
-  }
-  const lineLengthAt = (wordIndex) => {
-    for (const [end, n] of lineEnds) if (wordIndex <= end) return n;
-    return 0;
-  };
-
-  const tokens = [];
-  for (const line of formattedText.split(/\n+/)) {
-    const lineTokens = line.split(/\s+/).filter(Boolean);
-    lineTokens.forEach((t, i) => tokens.push({ text: t, geminiBreak: i === lineTokens.length - 1 }));
-  }
-  if (tokens.reduce((sum, t) => sum + countWords(t.text), 0) !== total) return formattedText;
-
-  const lines = [];
-  let current = [];
-  let pos = 0;
-  for (const token of tokens) {
-    current.push(token.text);
-    pos += countWords(token.text);
-    const authorBreak = lineEnds.has(pos);
-    const longLine = lineLengthAt(pos) > SHORT_LINE_MAX_WORDS;
-    if (authorBreak || (token.geminiBreak && longLine)) {
-      lines.push(current.join(' '));
-      current = [];
-    }
-  }
-  if (current.length) lines.push(current.join(' '));
-  return lines.join('\n');
-}
-
 function splitIntoSentences(text) {
   const rawText = (text || '')
     .replace(/\r\n/g, '\n')
@@ -708,7 +662,7 @@ async function aiPreSplitText(rawText) {
       }));
 
       const accepted = preservesSourceText(text, formattedText);
-      const finalText = accepted ? keepShortLinesWhole(text, formattedText) : text;
+      const finalText = accepted ? formattedText : text;
       console.info(`[Persian Analyzer] smart split ${accepted ? 'used' : 'REJECTED, showing original text'}`,
         { original: text, fromGemini: formattedText, shown: finalText });
       return finalText;
