@@ -1,0 +1,1395 @@
+/* ============================================================
+   Persian Sentence Analyzer — Mobile-First PWA Stylesheet
+   Dark X-inspired palette
+   ============================================================ */
+
+:root {
+  --bg-page: #000000;
+  --bg-surface: #16181c;
+  --bg-elevated: #1c1f24;
+  --border-primary: #2f3336;
+  --border-input: #333639;
+  --border-control: #536471;
+
+  --text-primary: #e7e9ea;
+  --text-bright: #f7f9f9;
+  --text-muted: #8b98a5;
+  --text-placeholder: #6e767d;
+
+  --accent: #1d9bf0;
+  --accent-hover: #1a8cd8;
+  --accent-soft: #6bc9fb;
+  --accent-selected: #a6e0ff;
+  --success: #00ba7c;
+  --danger: #f4212e;
+  --warning: #ffd400;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-persian: "Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 9999px;
+}
+
+/* ---- Reset & Base ---- */
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-page);
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Persian / RTL typography */
+[dir="rtl"],
+.persian-original-text,
+#inputText,
+.persian-word-list {
+  font-family: var(--font-persian);
+}
+
+/* Interactive touch hygiene */
+button,
+a,
+label,
+input,
+select,
+textarea,
+.persian-original-word,
+.persian-word-pair,
+.persian-intent-row,
+.persian-why-row {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Prevent iOS Safari zoom-on-focus for form fields */
+input,
+textarea,
+select {
+  font-size: 16px;
+  font-family: inherit;
+}
+
+/* Subtle global dark scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3e4144 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #3e4144;
+  border-radius: 9999px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: #53575b;
+  }
+}
+
+/* ============================================================
+   Main Layout Container
+   ============================================================ */
+
+.analyzer-container {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-bottom: max(28px, env(safe-area-inset-bottom));
+  padding-left: max(16px, env(safe-area-inset-left));
+}
+
+/* ---- Header ---- */
+.analyzer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.analyzer-header h1 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.analyzer-settings-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
+}
+
+.analyzer-settings-btn:active {
+  color: var(--accent);
+  background-color: rgba(29, 155, 240, 0.15);
+  transform: scale(0.96);
+}
+
+.analyzer-settings-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- API Key Warning ---- */
+.analyzer-api-warning {
+  display: none;
+  width: 100%;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-lg);
+  background-color: rgba(244, 33, 46, 0.08);
+  border: 1px solid rgba(244, 33, 46, 0.28);
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.analyzer-api-warning.visible {
+  display: block;
+}
+
+.analyzer-api-warning:active {
+  background-color: rgba(244, 33, 46, 0.16);
+}
+
+/* ---- Input Section ---- */
+.analyzer-input-section {
+  margin-bottom: 22px;
+}
+
+#inputText {
+  display: block;
+  width: 100%;
+  min-height: 136px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-surface);
+  color: var(--text-bright);
+  font-family: var(--font-persian);
+  font-size: 16px;
+  line-height: 1.75;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+#inputText:focus {
+  border-color: var(--accent);
+  background-color: #121418;
+}
+
+#inputText::placeholder {
+  color: var(--text-placeholder);
+  font-family: var(--font-persian);
+}
+
+.analyzer-input-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.analyzer-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 110px;
+  min-height: 44px;
+  padding: 10px 16px;
+  background-color: transparent;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.analyzer-secondary-btn svg {
+  flex-shrink: 0;
+}
+
+.analyzer-secondary-btn:active:not(:disabled) {
+  background-color: rgba(239, 243, 244, 0.12);
+  transform: scale(0.98);
+}
+
+.analyzer-secondary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.analyzer-secondary-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.analyzer-generate-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: var(--accent);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.12s ease, opacity 0.18s ease;
+}
+
+.analyzer-generate-btn svg {
+  flex-shrink: 0;
+}
+
+.analyzer-generate-btn:active:not(:disabled) {
+  background-color: var(--accent-hover);
+  transform: scale(0.99);
+}
+
+.analyzer-generate-btn:disabled {
+  background-color: rgba(29, 155, 240, 0.45);
+  color: rgba(255, 255, 255, 0.72);
+  cursor: not-allowed;
+}
+
+.analyzer-generate-btn:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Results Card
+   ============================================================ */
+
+.analyzer-results {
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background-color: var(--bg-page);
+  animation: results-in 0.25s ease-out;
+}
+
+@keyframes results-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.analyzer-no-persian {
+  padding: 28px 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ---- Sentence Navigation ---- */
+.persian-sentence-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px 14px;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.persian-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background-color: transparent;
+  border: 1px solid var(--border-control);
+  border-radius: 50%;
+  color: var(--text-bright);
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.12s ease;
+}
+
+.persian-nav-btn:active:not(:disabled) {
+  background-color: rgba(29, 155, 240, 0.15);
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: scale(0.95);
+}
+
+.persian-nav-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.persian-nav-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.persian-sentence-counter {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 108px;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.persian-current-num {
+  color: var(--accent);
+}
+
+/* ---- Original Text Section ---- */
+.persian-dialog-original {
+  padding: 14px 16px 16px;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.persian-original-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.persian-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.persian-original-header .persian-label {
+  margin-bottom: 0;
+}
+
+.persian-hint-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  min-width: 44px;
+  margin: -10px -6px -10px 0;
+  padding: 0 6px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.persian-hint-btn:active:not(:disabled) {
+  opacity: 0.7;
+}
+
+.persian-hint-btn:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.persian-hint-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.persian-original-text {
+  margin: 0;
+  font-family: var(--font-persian);
+  font-size: 20px;
+  line-height: 1.9;
+  color: var(--text-bright);
+  text-align: right;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.persian-hint-text {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(47, 51, 54, 0.8);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text-bright);
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+.persian-hint-text[hidden] {
+  display: none;
+}
+
+.persian-hint-label {
+  color: var(--accent);
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.persian-hint-error {
+  color: var(--danger);
+}
+
+/* ---- Interactive Persian Words ---- */
+.persian-original-word {
+  display: inline-block;
+  position: relative;
+  padding: 3px 6px;
+  margin: 1px 0;
+  border-radius: var(--radius-sm);
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.persian-highlight-original {
+  background-color: rgba(29, 155, 240, 0.28);
+  color: var(--accent-soft);
+}
+
+.persian-original-word.persian-word-selected {
+  background-color: rgba(29, 155, 240, 0.42);
+  color: var(--accent-selected);
+}
+
+.persian-original-word:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Optional inline pair highlighting */
+.persian-word-pair {
+  display: inline;
+  padding: 2px 4px;
+  margin: 0 1px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.persian-word-pair.persian-highlight {
+  background-color: rgba(29, 155, 240, 0.28);
+  color: var(--accent-soft);
+}
+
+/* ---- Viewport-Clamped Floating Literal Popover ---- */
+.persian-literal-popover {
+  position: fixed;
+  z-index: 10050;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 8px 12px;
+  background-color: #16181c;
+  border: 1px solid rgba(29, 155, 240, 0.45);
+  border-radius: 10px;
+  color: #f7f9f9;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  animation: persian-popover-in 0.14s ease-out;
+}
+
+@keyframes persian-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ============================================================
+   Analysis Body, Loading & Error States
+   ============================================================ */
+
+.persian-dialog-body {
+  padding: 16px;
+  min-height: 0;
+  overflow-wrap: break-word;
+}
+
+/* Loading states */
+.persian-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 20px;
+  color: var(--text-muted);
+  font-size: 14px;
+  gap: 14px;
+  text-align: center;
+}
+
+.persian-loading-small {
+  flex-direction: row;
+  padding: 18px 12px;
+  gap: 12px;
+}
+
+.persian-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--border-primary);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: persian-spin 0.9s linear infinite;
+  flex-shrink: 0;
+}
+
+.persian-spinner-small {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border-primary);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: persian-spin 0.9s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes persian-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Error states */
+.persian-error {
+  padding: 20px 12px;
+  text-align: center;
+  color: var(--text-bright);
+}
+
+.persian-error p {
+  margin: 0 0 8px;
+}
+
+.persian-error p:last-child {
+  margin-bottom: 0;
+}
+
+.persian-error-hint {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.persian-error-message {
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.5;
+  background-color: rgba(244, 33, 46, 0.1);
+  border: 1px solid rgba(244, 33, 46, 0.25);
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  margin-top: 12px;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+/* ============================================================
+   Analysis Content & Tap-to-Reveal Blur
+   ============================================================ */
+
+.persian-analysis {
+  color: var(--text-bright);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.persian-analysis p {
+  margin: 0 0 14px;
+}
+
+.persian-analysis p:last-child {
+  margin-bottom: 0;
+}
+
+.persian-analysis strong {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+.persian-analysis-concise {
+  margin-bottom: 14px;
+}
+
+.persian-analysis-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+  line-height: 1.65;
+}
+
+.persian-analysis-row:last-child {
+  margin-bottom: 0;
+}
+
+.persian-label-inline {
+  display: inline-block;
+  color: var(--accent);
+  font-weight: 700;
+  min-width: 56px;
+  flex-shrink: 0;
+}
+
+.persian-literal-content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* Tap-to-reveal blur on Intent & Why rows */
+.persian-intent-row,
+.persian-why-row {
+  filter: blur(5px);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: filter 0.22s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.persian-intent-row.is-revealed,
+.persian-why-row.is-revealed {
+  filter: blur(0);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.persian-intent-row:focus-visible,
+.persian-why-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Why explanation container */
+.persian-why-container {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-lg);
+}
+
+.persian-why-row {
+  color: var(--text-primary);
+  font-size: 14.5px;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+.persian-why-row strong {
+  font-weight: 700;
+  color: var(--text-bright);
+}
+
+/* Hint caption */
+.persian-hover-hint {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  text-align: center;
+  margin: 12px 0 10px;
+  font-style: italic;
+}
+
+/* ============================================================
+   Action Buttons Row
+   ============================================================ */
+
+.persian-action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.persian-expand-btn,
+.persian-why-btn,
+.persian-neon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 16px;
+  background-color: transparent;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill);
+  color: var(--text-bright);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease, opacity 0.18s ease;
+}
+
+.persian-expand-btn svg,
+.persian-why-btn svg,
+.persian-neon-btn svg {
+  flex-shrink: 0;
+}
+
+.persian-expand-btn:active:not(:disabled),
+.persian-why-btn:active:not(:disabled),
+.persian-neon-btn:active:not(:disabled) {
+  background-color: rgba(29, 155, 240, 0.14);
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: scale(0.985);
+}
+
+.persian-expand-btn:disabled,
+.persian-why-btn:disabled,
+.persian-neon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.persian-expand-btn:focus-visible,
+.persian-why-btn:focus-visible,
+.persian-neon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.persian-neon-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(29, 155, 240, 0.15);
+  border: 1px solid rgba(29, 155, 240, 0.35);
+  color: var(--accent-soft);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  vertical-align: middle;
+}
+
+.persian-neon-error {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: rgba(244, 33, 46, 0.1);
+  border: 1px solid rgba(244, 33, 46, 0.25);
+  color: var(--danger);
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+/* ============================================================
+   Detailed Breakdown Section
+   ============================================================ */
+
+.persian-breakdown-container {
+  margin-top: 16px;
+}
+
+.persian-detailed-breakdown {
+  padding-top: 16px;
+  border-top: 1px solid var(--border-primary);
+}
+
+.persian-detailed-breakdown h4 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+  font-family: var(--font-ui);
+}
+
+.persian-word-list {
+  font-family: var(--font-persian);
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--text-bright);
+  overflow-wrap: break-word;
+}
+
+.persian-word-list .persian-word {
+  color: var(--warning);
+  font-weight: 600;
+  font-size: 16px;
+}
+
+/* ============================================================
+   Settings Modal (Bottom-Sheet on Mobile, Centered on Desktop)
+   ============================================================ */
+
+.settings-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.settings-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(91, 112, 131, 0.45);
+  animation: overlay-fade-in 0.18s ease-out;
+}
+
+@keyframes overlay-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.settings-content {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90vh;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-primary);
+  border-bottom: none;
+  border-radius: 20px 20px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  animation: sheet-slide-up 0.22s ease-out;
+}
+
+@keyframes sheet-slide-up {
+  from {
+    opacity: 0.6;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 12px 18px;
+  border-bottom: 1px solid var(--border-primary);
+  flex-shrink: 0;
+}
+
+.settings-header h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.settings-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.12s ease;
+}
+
+.settings-close:active {
+  background-color: rgba(239, 243, 244, 0.14);
+  transform: scale(0.95);
+}
+
+.settings-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.settings-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.settings-field {
+  margin-bottom: 16px;
+}
+
+.settings-field:last-child {
+  margin-bottom: 0;
+}
+
+.settings-field > label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.settings-input-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.settings-field select,
+.settings-field input:not([type="checkbox"]) {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 14px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.18s ease;
+}
+
+.settings-input-row input:not([type="checkbox"]) {
+  padding-right: 48px;
+}
+
+.settings-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='%238b98a5'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 18px;
+}
+
+.settings-field select:focus,
+.settings-field input:not([type="checkbox"]):focus {
+  border-color: var(--accent);
+}
+
+.settings-field input:not([type="checkbox"])::placeholder {
+  color: var(--text-placeholder);
+}
+
+.settings-toggle-vis {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.settings-toggle-vis:active {
+  color: var(--text-primary);
+  background-color: rgba(239, 243, 244, 0.1);
+}
+
+.settings-toggle-vis:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.settings-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-bottom: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.settings-checkbox-label input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.settings-note {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.settings-divider {
+  border-top: 1px solid var(--border-primary);
+  margin: 18px 0;
+}
+
+.settings-section-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+
+.settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border-primary);
+  flex-shrink: 0;
+}
+
+.settings-status {
+  flex: 1;
+  min-height: 20px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.settings-status.success { color: var(--success); }
+.settings-status.error   { color: var(--danger); }
+.settings-status.info    { color: var(--text-muted); }
+
+.settings-save-btn {
+  min-height: 44px;
+  padding: 10px 28px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: var(--text-primary);
+  color: #0f1419;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, transform 0.12s ease;
+}
+
+.settings-save-btn:active:not(:disabled) {
+  background-color: #d7dbdc;
+  transform: scale(0.97);
+}
+
+.settings-save-btn:disabled {
+  background-color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.settings-save-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.settings-help {
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--border-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.settings-help a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.settings-help a:active {
+  text-decoration: underline;
+}
+
+.settings-help p {
+  margin-bottom: 4px;
+}
+
+.settings-help p:last-child {
+  margin-bottom: 0;
+}
+
+/* ============================================================
+   Hover States (Fine Pointers Only — Prevents Sticky Hover on Touch)
+   ============================================================ */
+
+@media (hover: hover) and (pointer: fine) {
+  .analyzer-settings-btn:hover {
+    color: var(--accent);
+    background-color: rgba(29, 155, 240, 0.1);
+  }
+
+  .analyzer-api-warning:hover {
+    background-color: rgba(244, 33, 46, 0.14);
+  }
+
+  .analyzer-secondary-btn:hover:not(:disabled) {
+    background-color: rgba(239, 243, 244, 0.08);
+    border-color: var(--text-muted);
+  }
+
+  .analyzer-generate-btn:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
+
+  .persian-nav-btn:hover:not(:disabled) {
+    background-color: rgba(29, 155, 240, 0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .persian-hint-btn:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  .persian-original-word:hover {
+    background-color: rgba(29, 155, 240, 0.28);
+    color: var(--accent-soft);
+  }
+
+  .persian-word-pair:hover {
+    background-color: rgba(29, 155, 240, 0.28);
+    color: var(--accent-soft);
+  }
+
+  .persian-intent-row:hover,
+  .persian-why-row:hover {
+    filter: blur(0);
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .persian-expand-btn:hover:not(:disabled),
+  .persian-why-btn:hover:not(:disabled),
+  .persian-neon-btn:hover:not(:disabled) {
+    background-color: rgba(29, 155, 240, 0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .settings-close:hover {
+    background-color: rgba(239, 243, 244, 0.1);
+  }
+
+  .settings-toggle-vis:hover {
+    color: var(--text-primary);
+  }
+
+  .settings-save-btn:hover:not(:disabled) {
+    background-color: #d7dbdc;
+  }
+
+  .settings-help a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* ============================================================
+   Responsive Breakpoints (Mobile-First)
+   ============================================================ */
+
+/* Larger phones / compact two-up button layout */
+@media (min-width: 480px) {
+  .analyzer-input-actions {
+    justify-content: flex-end;
+  }
+
+  .analyzer-secondary-btn {
+    flex: 0 0 auto;
+    padding: 10px 18px;
+  }
+
+  .persian-action-buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .persian-action-buttons .persian-expand-btn,
+  .persian-action-buttons .persian-why-btn,
+  .persian-action-buttons .persian-neon-btn {
+    flex: 1 1 170px;
+    width: auto;
+  }
+}
+
+/* Tablets & Desktop */
+@media (min-width: 641px) {
+  .analyzer-container {
+    padding-top: max(28px, env(safe-area-inset-top));
+    padding-bottom: max(48px, env(safe-area-inset-bottom));
+  }
+
+  .analyzer-header {
+    margin-bottom: 24px;
+  }
+
+  .analyzer-header h1 {
+    font-size: 22px;
+  }
+
+  #inputText {
+    min-height: 160px;
+    padding: 16px;
+  }
+
+  .persian-original-text {
+    font-size: 21px;
+  }
+
+  /* Centered modal card on desktop */
+  .settings-modal {
+    align-items: center;
+    padding: 16px;
+  }
+
+  .settings-content {
+    max-width: 440px;
+    width: 100%;
+    max-height: 85vh;
+    max-height: 85dvh;
+    border-radius: var(--radius-xl);
+    border-bottom: 1px solid var(--border-primary);
+    padding-bottom: 0;
+    box-shadow: rgba(255, 255, 255, 0.14) 0 0 14px, 0 16px 40px rgba(0, 0, 0, 0.7);
+    animation: modal-pop-in 0.18s ease-out;
+  }
+
+  @keyframes modal-pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .settings-field select,
+  .settings-field input:not([type="checkbox"]) {
+    font-size: 14px;
+    min-height: 44px;
+  }
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .persian-spinner,
+  .persian-spinner-small {
+    animation-duration: 1.8s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
