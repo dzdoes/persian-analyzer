@@ -106,17 +106,23 @@ Answer the learner's question about the Persian sentence directly and conversati
 - Keep replies concise and easy to read on a phone screen (a few short sentences or crisp bullet points, no textbook lectures).
 - Write Persian words/phrases in Persian script wrapped in **bold**, followed by accurate spoken Tehran romanization in parentheses using the 6-vowel system (a = /æ/ as in "cat", ā = /ɒː/, e = /e/ as in "bed", i, o, u) and "gh" for ق/غ (never "q").`;
 
-const AI_SMART_SPLIT_SYSTEM_PROMPT = `You are formatting Persian text for an intermediate Persian learner who studies it one part at a time. Your ONLY job is to (1) insert Persian commas (،) where a native writer would naturally pause but left them out, and (2) insert a newline (\\n) ONLY where splitting genuinely helps the learner follow a long run-on passage.
+const AI_SMART_SPLIT_SYSTEM_PROMPT = `You are formatting Persian text for an intermediate Persian learner who studies it one part at a time. Your ONLY job is to (1) insert Persian commas (،) where a native writer would naturally pause but left them out, and (2) insert a newline (\\n) where splitting at a clean boundary genuinely helps the learner study a dense or long line in digestible parts.
 
 CRITICAL RULES:
 
 1. DO NOT modify, add, or remove a single word or letter of the original text. You may ONLY add newlines (\\n) and Persian commas (،). Never remove punctuation or line breaks the author already wrote, and never add any punctuation other than ،.
 
-2. Add Persian commas (،) at natural clause pauses and between list items inside a line (e.g. 'استوری کردم پروفایل هم گذاشتم اینجا هم بزارم' → 'استوری کردم، پروفایل هم گذاشتم، اینجا هم بزارم'). Put each comma directly after the word with no space before it, never where a comma already exists, and never right before a newline.
+2. Add Persian commas (،) at natural clause pauses and between list items inside a line (e.g. 'استوری کردم پروفایل هم گذاشتم اینجا هم بزارم' → 'استوری کردم، پروفایل هم گذاشتم، اینجا هم بزارم'). Put each comma directly after the word with no space before it, never where a comma already exists, and never add a new comma right before a newline (if the author already wrote a comma where you split, keep it and put the newline after it).
 
-3. KEEP SINGLE THOUGHTS TOGETHER: Do NOT split a sentence or single cohesive thought into multiple lines just because it has multiple clauses. NEVER separate a subject from its main verb (e.g. in 'الان یادم افتاد اکسم چون بهش گفته بودن من لیپو کردم چندین بار کل شکمو کمرمو برانداز کرد دنبال جای بخیه', 'اکسم' is the subject of 'برانداز کرد', so keep the whole sentence on ONE line with commas for pauses). Use commas, not newlines, for pauses inside one thought.
+3. KEEP TIGHTLY COUPLED CLAUSES TOGETHER: Do NOT separate a subject from its own main verb, and do NOT split off tiny 2-4 word openers (like 'الان یادم افتاد،' or 'به نظرم،') onto their own line. Use commas, not newlines, for pauses inside one bound clause.
+   - Example (KEEP ON 1 LINE — 'اکسم' is the subject of 'برانداز کرد'):
+     'الان یادم افتاد، اکسم چون بهش گفته بودن من لیپو کردم، چندین بار کل شکمو کمرمو برانداز کرد، دنبال جای بخیه'
 
-4. ONLY SPLIT GENUINE RUN-ONS: Insert a newline ONLY when a single unpunctuated block is so long or packed with multiple distinct thoughts/sentences that a learner would lose track reading it all at once — and ONLY at a clean boundary between complete thoughts or independent clauses (for example after a finished clause or before a major shift like 'اما', 'ولی', 'بعدش', or a new independent thought).
+4. SPLIT AT CLEAN SELF-CONTAINED BOUNDARIES WHEN A LINE IS DENSE OR LONG (even if the author wrote a comma): Insert a newline between substantial, self-contained chunks that are easier for a learner to digest separately — especially:
+   - A substantial direct-address or framing clause (e.g. "Those who keep doing X,") followed by a complete standalone sentence with its own subject and verb.
+   - Two full independent clauses/thoughts joined by a comma or shift word (like 'اما', 'ولی', 'بعدش', 'در حالی که') when keeping them together makes the line long or slang-heavy to parse in one go.
+   - Example (SPLIT INTO 2 LINES — substantial framing opener + separate standalone sentence with its own subject/verb):
+     'کسایی که دارن از این کار دفاع می‌کنن،\\nهمین پارسال یه نفر رو سر هیچی بدبخت کردن.'
 
 5. If you see ellipses ('...'), treat them as a natural break and put a newline after them if another thought follows.
 
